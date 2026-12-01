@@ -196,23 +196,18 @@ jobs:
             "${IMAGE_NAME}" \
             "${DEFAULT_TAG}"
 
-      # This is optional, this provides smaller delta updates
-      - name: Rechunk with rpm-ostree
+      # Split the image into layers for smaller delta updates.
+      - name: Rechunk with Chunkah
         id: rechunk
         run: |
-          sudo -E "$(command -v just)" ostree-rechunk \
+          sudo -E "$(command -v just)" rechunk \
             "${IMAGE_NAME}" \
             "${DEFAULT_TAG}"
 
-      # If you are feeling adventurous, use the new distro agnostic rechunker
-      # https://github.com/coreos/chunkah
-      # You can delete the Rechunk with rpm-ostree portion then if you use this
-      #- name: Rechunk with Chunkah
-      #  id: rechunk
-      #  run: |
-      #    sudo -E $(command -v just) rechunk \
-      #      ${IMAGE_NAME} \
-      #      ${DEFAULT_TAG}
+      - name: Validate rechunked image
+        run: |
+          sudo podman run --rm --entrypoint bootc \
+            "${IMAGE_NAME}:${DEFAULT_TAG}" container lint
 
       - name: Generate Build Tags
         id: gen-build-tags

@@ -181,15 +181,13 @@ rechunk $target_image=image_name $tag=default_tag:
 
     set -xeuo pipefail
 
-    # TODO: pin chunkah image to hash once mature enough
-    # You may run into space issues on github runenrs as we are making a
-    # complete copy of the image
-    export CHUNKAH_CONFIG_STR=$(podman inspect "${target_image}")
-    podman run --rm --mount=type=image,src="${target_image}",target=/chunkah \
+    # Chunkah creates an uncompressed intermediate OCI archive; podman
+    # compresses the layers when pushing the image to the registry.
+    export CHUNKAH_CONFIG_STR="$(podman inspect "${target_image}:${tag}")"
+    podman run --rm --mount=type=image,src="${target_image}:${tag}",target=/chunkah \
     -e CHUNKAH_CONFIG_STR quay.io/coreos/chunkah:latest \
     build \
     --verbose \
-    --compressed \
     --max-layers 128 \
     --prune /sysroot/ \
     --label ostree.commit- --label ostree.final-diffid- \
