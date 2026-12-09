@@ -34,6 +34,8 @@ workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
 
 github_curl() {
+  local resource="${1%%\?*}"
+  printf 'Fetching Booster release resource: %s\n' "$resource" >&2
   local args=(
     --fail
     --location
@@ -57,6 +59,7 @@ github_curl() {
   # to the same release is allowed. Retry without credentials so a stale or
   # cross-repository token cannot break public image builds.
   if [[ -s /run/secrets/GITHUB_TOKEN ]]; then
+    printf 'Retrying Booster release resource anonymously: %s\n' "$resource" >&2
     local anonymous_args=(
       --fail
       --location
