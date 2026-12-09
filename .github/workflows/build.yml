@@ -122,7 +122,7 @@ jobs:
             VERSION_TAG="testing-candidate-${VERSION_BASE}"
             VERSION_PRETTY_PREFIX="Testing candidate"
             IMAGE_BRANCH="testing-candidate"
-          elif [[ "${GITHUB_REF_NAME}" == "testing" ]]; then
+          elif [[ "${GITHUB_REF_NAME}" == "testing" || "${GITHUB_REF_NAME}" == "codex/rpm-ostree-test" ]]; then
             DEFAULT_TAG="testing"
             VERSION_TAG="testing-${VERSION_BASE}"
             VERSION_PRETTY_PREFIX="Testing"
@@ -152,7 +152,7 @@ jobs:
             ALIAS_TAGS="${VERSION_TAG} unstable unstable-${FEDORA_VERSION}"
           elif [[ "${GITHUB_REF_NAME}" == "testing-candidate" ]]; then
             ALIAS_TAGS="${VERSION_TAG} testing-candidate testing-candidate-${FEDORA_VERSION}"
-          elif [[ "${GITHUB_REF_NAME}" == "testing" ]]; then
+          elif [[ "${GITHUB_REF_NAME}" == "testing" || "${GITHUB_REF_NAME}" == "codex/rpm-ostree-test" ]]; then
             ALIAS_TAGS="${VERSION_TAG} testing testing-${FEDORA_VERSION}"
           else
             ALIAS_TAGS="${VERSION_TAG} stable-${VERSION_TAG} latest stable stable-${FEDORA_VERSION}"
@@ -197,11 +197,11 @@ jobs:
             "${IMAGE_NAME}" \
             "${DEFAULT_TAG}"
 
-      # Split the image into layers for smaller delta updates.
-      - name: Rechunk with Chunkah
+      # Compare the previous rpm-ostree rechunker against Chunkah.
+      - name: Rechunk with rpm-ostree
         id: rechunk
         run: |
-          sudo -E "$(command -v just)" rechunk \
+          sudo -E "$(command -v just)" ostree-rechunk \
             "${IMAGE_NAME}" \
             "${DEFAULT_TAG}"
 
@@ -209,6 +209,13 @@ jobs:
         run: |
           sudo podman run --rm --entrypoint bootc \
             "${IMAGE_NAME}:${DEFAULT_TAG}" container lint
+
+      - name: Inspect rechunked layer formats
+        run: |
+          set -euo pipefail
+          sudo skopeo inspect --raw \
+            "containers-storage:localhost/${IMAGE_NAME}:${DEFAULT_TAG}" |
+            jq -r '.layers | group_by(.mediaType)[] | "\(length) \(.[0].mediaType)"'
 
       - name: Generate Build Tags
         id: gen-build-tags
@@ -229,14 +236,14 @@ jobs:
 
       - name: Install Syft
         id: setup-syft
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref_name != 'codex/rpm-ostree-test'
         uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
           syft-version: v1.44.0
 
       - name: Generate RPM SBOM
         id: generate-sbom
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref_name != 'codex/rpm-ostree-test'
         env:
           SYFT_CMD: ${{ steps.setup-syft.outputs.cmd }}
         run: |
@@ -278,11 +285,11 @@ jobs:
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
       - name: Install ORAS
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref_name != 'codex/rpm-ostree-test'
         uses: oras-project/setup-oras@005458ad77f1c8facd38a094e4af2e69e5607ff4 # v2.0.2
 
       - name: Upload RPM SBOM
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref_name != 'codex/rpm-ostree-test'
         env:
           DIGEST: ${{ steps.push-image.outputs.digest }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
