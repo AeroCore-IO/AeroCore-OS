@@ -197,11 +197,11 @@ jobs:
             "${IMAGE_NAME}" \
             "${DEFAULT_TAG}"
 
-      # Split the image into layers for smaller delta updates.
-      - name: Rechunk with Chunkah
+      # Use rpm-ostree to keep the published layers compatible with ACR.
+      - name: Rechunk with rpm-ostree
         id: rechunk
         run: |
-          sudo -E "$(command -v just)" rechunk \
+          sudo -E "$(command -v just)" ostree-rechunk \
             "${IMAGE_NAME}" \
             "${DEFAULT_TAG}"
 
@@ -209,6 +209,19 @@ jobs:
         run: |
           sudo podman run --rm --entrypoint bootc \
             "${IMAGE_NAME}:${DEFAULT_TAG}" container lint
+
+      - name: Validate layer compression for ACR
+        run: |
+          set -euo pipefail
+          manifest=$(sudo skopeo inspect --raw \
+            "containers-storage:localhost/${IMAGE_NAME}:${DEFAULT_TAG}")
+          printf '%s\n' "$manifest" |
+            jq -r '.layers | group_by(.mediaType)[] | "\(length) \(.[0].mediaType)"'
+          if ! printf '%s\n' "$manifest" |
+            jq -e '.layers | all(.[]; .mediaType == "application/vnd.oci.image.layer.v1.tar+gzip")' >/dev/null; then
+            echo "Rechunked image contains layers ACR cannot accept" >&2
+            exit 1
+          fi
 
       - name: Generate Build Tags
         id: gen-build-tags
