@@ -36,6 +36,11 @@ trap 'rm -rf "$workdir"' EXIT
 github_curl() {
   local resource="${1%%\?*}"
   printf 'Fetching Booster release resource: %s\n' "$resource" >&2
+  if [[ -s /run/secrets/GITHUB_TOKEN ]]; then
+    printf 'GitHub release token is mounted\n' >&2
+  else
+    printf 'GitHub release token is unavailable; request will be anonymous\n' >&2
+  fi
   local args=(
     --fail
     --location
@@ -54,26 +59,21 @@ github_curl() {
     return 0
   fi
 
-  # The default release repository is public. A workflow token from another
-  # repository can be rejected by GitHub (403), even though anonymous access
-  # to the same release is allowed. Retry without credentials so a stale or
-  # cross-repository token cannot break public image builds.
-  if [[ -s /run/secrets/GITHUB_TOKEN ]]; then
-    printf 'Retrying Booster release resource anonymously: %s\n' "$resource" >&2
-    local anonymous_args=(
-      --fail
-      --location
-      --retry 3
-      --retry-delay 2
-      --retry-max-time 60
-      --silent
-      --show-error
-    )
-    curl "${anonymous_args[@]}" "$@"
-    return $?
-  fi
-
-  return 1
+  # The release repository is public. A workflow token from another
+  # repository may be rejected (403), and anonymous GitHub API requests can
+  # occasionally hit rate limits. Retry the public request without credentials.
+  printf 'Retrying Booster release resource anonymously: %s\n' "$resource" >&2
+  local anonymous_args=(
+    --fail
+    --location
+    --retry 3
+    --retry-delay 2
+    --retry-max-time 60
+    --silent
+    --show-error
+  )
+  curl "${anonymous_args[@]}" "$@"
+  return $?
 }
 
 if [[ "${INSTRUMENTS_VERSION}" == "latest" ]]; then

@@ -191,6 +191,7 @@ jobs:
           GITHUB_TOKEN_FILE="${RUNNER_TEMP}/aerocore-build-github-token"
           umask 077
           printf '%s' "${GITHUB_TOKEN}" > "${GITHUB_TOKEN_FILE}"
+          [[ -s "${GITHUB_TOKEN_FILE}" ]] || { echo "GITHUB_TOKEN is empty" >&2; exit 1; }
           trap 'rm -f "${GITHUB_TOKEN_FILE}"' EXIT
           sudo -E GITHUB_TOKEN_FILE="${GITHUB_TOKEN_FILE}" "$(command -v just)" build \
             "${IMAGE_NAME}" \
