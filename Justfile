@@ -11,9 +11,9 @@ export bib_image := env_var("BIB_IMAGE")
 export IMAGE_BRANCH := env_var_or_default("IMAGE_BRANCH", "testing-candidate")
 export VERSION_TAG := env_var_or_default("VERSION_TAG", "")
 export VERSION_PRETTY := env_var_or_default("VERSION_PRETTY", "")
-export BASE_IMAGE := env_var_or_default("BASE_IMAGE", "ghcr.io/ublue-os/bazzite-deck:stable-45.20261125")
+export BASE_IMAGE := env_var_or_default("BASE_IMAGE", "ghcr.io/ublue-os/bazzite-deck:stable-45.20261207")
 export OSTREE_IMAGE_REF := env_var_or_default("OSTREE_IMAGE_REF", "ostree-image-signed:docker://ghcr.io/" + repo_organization + "/" + image_name)
-export LIVE_BASE_IMAGE := env_var_or_default("LIVE_BASE_IMAGE", "ghcr.io/ublue-os/bazzite:stable-45.20261125")
+export LIVE_BASE_IMAGE := env_var_or_default("LIVE_BASE_IMAGE", "ghcr.io/ublue-os/bazzite:stable-45.20261207")
 export TITANOBOA_REPOSITORY := env_var_or_default("TITANOBOA_REPOSITORY", "https://github.com/Zeglius/titanoboa.git")
 export TITANOBOA_REVISION := env_var_or_default("TITANOBOA_REVISION", "7737f4748458252ac827dca14b3d6dd09298472a")
 export FLATPAK_REMOTE_URL := env_var_or_default("FLATPAK_REMOTE_URL", "")
@@ -137,7 +137,7 @@ build $target_image=image_name $tag=default_tag:
         "--build-arg" "IMAGE_BRANCH={{ tag }}"
         "--build-arg" "VERSION_TAG=${VERSION_TAG:-{{ tag }}}"
         "--build-arg" "VERSION_PRETTY=${VERSION_PRETTY:-${VERSION_TAG:-{{ tag }}}}"
-        "--label" "org.opencontainers.image.base.name=${BASE_IMAGE:-ghcr.io/ublue-os/bazzite-deck:stable-45.20261125}"
+        "--label" "org.opencontainers.image.base.name=${BASE_IMAGE:-ghcr.io/ublue-os/bazzite-deck:stable-45.20261207}"
     )
 
     for arg in BASE_IMAGE FLATPAK_REMOTE_URL HOMEBREW_BOTTLE_DOMAIN HOMEBREW_API_DOMAIN OSTREE_IMAGE_REF INSTRUMENTS_ENABLED INSTRUMENTS_RELEASE_REPOSITORY INSTRUMENTS_VERSION INSTRUMENTS_RELEASE_API_BASE; do
@@ -181,15 +181,17 @@ rechunk $target_image=image_name $tag=default_tag:
 
     set -xeuo pipefail
 
-    # TODO: pin chunkah image to hash once mature enough
-    # You may run into space issues on github runenrs as we are making a
-    # complete copy of the image
-    export CHUNKAH_CONFIG_STR=$(podman inspect "${target_image}")
-    podman run --rm --mount=type=image,src="${target_image}",target=/chunkah \
-    -e CHUNKAH_CONFIG_STR quay.io/coreos/chunkah:latest \
+    # Chunkah creates an uncompressed intermediate OCI archive; podman
+    # compresses the layers when pushing the image to the registry.
+    config_dir="$(mktemp -d)"
+    trap 'rm -rf "${config_dir}"' EXIT
+    podman inspect "${target_image}:${tag}" > "${config_dir}/image.json"
+    podman run --rm --mount=type=image,src="${target_image}:${tag}",target=/chunkah \
+    --volume "${config_dir}/image.json:/chunkah-config.json:ro" \
+    quay.io/coreos/chunkah:latest \
     build \
     --verbose \
-    --compressed \
+    --config /chunkah-config.json \
     --max-layers 128 \
     --prune /sysroot/ \
     --label ostree.commit- --label ostree.final-diffid- \

@@ -81,14 +81,28 @@ setup-decky-mirror ACTION="":
       mv -f "$temporary_file" "$settings_file"
     }
 
+    run_installer() {
+      local installer_name="$1"
+      local installer_dir installer_file result
+      installer_dir="$(mktemp -d)"
+      installer_file="${installer_dir}/${installer_name}"
+      if ! curl -fLsS "${DECKY_INSTALLER_BASE}/${installer_name}" -o "$installer_file"; then
+        rm -rf "$installer_dir"
+        return 1
+      fi
+      if [[ "$HAS_GRAPHICAL_SESSION" -eq 1 ]]; then
+        sed -i 's|sudo|sudo -A |g' "$installer_file"
+      fi
+      chmod +x "$installer_file"
+      result=0
+      bash "$installer_file" || result=$?
+      rm -rf "$installer_dir"
+      return "$result"
+    }
+
     install_release() {
       setup_home_deck_compat
-      if [[ "$HAS_GRAPHICAL_SESSION" -eq 1 ]]; then
-        curl -L "${DECKY_INSTALLER_BASE}/install_release.sh" |
-          sed 's|sudo|sudo -A |g' | sh
-      else
-        curl -L "${DECKY_INSTALLER_BASE}/install_release.sh" | sh
-      fi
+      run_installer install_release.sh
       run_as_root chcon -R -t bin_t "$HOME/homebrew/services/PluginLoader"
       run_as_root systemctl stop plugin_loader.service 2>/dev/null || true
       configure_plugin_store
@@ -97,12 +111,7 @@ setup-decky-mirror ACTION="":
 
     install_prerelease() {
       setup_home_deck_compat
-      if [[ "$HAS_GRAPHICAL_SESSION" -eq 1 ]]; then
-        curl -L "${DECKY_INSTALLER_BASE}/install_prerelease.sh" |
-          sed 's|sudo|sudo -A |g' | sh
-      else
-        curl -L "${DECKY_INSTALLER_BASE}/install_prerelease.sh" | sh
-      fi
+      run_installer install_prerelease.sh
       run_as_root chcon -R -t bin_t "$HOME/homebrew/services/PluginLoader"
       run_as_root systemctl stop plugin_loader.service 2>/dev/null || true
       configure_plugin_store

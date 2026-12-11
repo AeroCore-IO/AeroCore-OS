@@ -1,5 +1,5 @@
 # Allow build scripts to be referenced without being copied into the final image
-ARG BASE_IMAGE="ghcr.io/ublue-os/bazzite-deck:stable-45.20261125"
+ARG BASE_IMAGE="ghcr.io/ublue-os/bazzite-deck:stable-45.20261207"
 
 FROM scratch AS ctx
 COPY build_files /
@@ -15,7 +15,7 @@ ARG VERSION_TAG="latest"
 ARG VERSION_PRETTY="latest"
 ARG OSTREE_IMAGE_REF=""
 ## Other possible base images include:
-# ghcr.io/ublue-os/bazzite-deck:stable-45.20261125
+# ghcr.io/ublue-os/bazzite-deck:stable-45.20261207
 
 ### [IM]MUTABLE /opt
 ## Some bootable images, like Fedora, have /opt symlinked to /var/opt, in order to
@@ -43,7 +43,7 @@ ARG INSTRUMENTS_RELEASE_API_BASE="https://api.github.com"
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
-    --mount=type=secret,id=GITHUB_TOKEN \
+    --mount=type=secret,id=GITHUB_TOKEN,target=/run/secrets/GITHUB_TOKEN \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build.sh && \
     /ctx/image-info && \
