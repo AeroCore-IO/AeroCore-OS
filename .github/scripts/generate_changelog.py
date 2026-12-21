@@ -7,10 +7,10 @@ import argparse
 import json
 import os
 import re
-import urllib.error
-import urllib.request
 import subprocess
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 
@@ -140,20 +140,85 @@ def all_image_rows(changes: list[tuple[str, str | None, str | None]]) -> list[st
     return rows
 
 
+def package_changes(
+    current: dict[str, str], previous: dict[str, str] | None
+) -> list[tuple[str, str | None, str | None]]:
+    if previous is None:
+        return []
+    return [
+        (name, previous.get(name), current.get(name))
+        for name in sorted(set(current) | set(previous))
+        if previous.get(name) != current.get(name)
+    ]
+
+
+def base_description(base_image: str | None) -> list[str]:
+    if not base_image:
+        return []
+    base_name, _, base_tag = base_image.rpartition(":")
+    if base_name and base_tag:
+        base_repo = base_name.removeprefix("docker://")
+        version = upstream_version(base_tag)
+        return [
+            f"Based on upstream [{version}](https://github.com/ublue-os/bazzite/releases/tag/{version}) "
+            f"(`{base_repo}`).", "",
+        ]
+    return [f"Based on upstream image `{base_image}`.", ""]
+
+
+def nvidia_section(image: str, current: str, channel: str) -> list[str]:
+    tags = release_tags(image, channel)
+    if current not in tags:
+        raise RuntimeError(f"Release image tag {current} was not found in {image}")
+    index = tags.index(current)
+    previous = tags[index - 1] if index > 0 else None
+    info = image_info(image, current)
+    packages = package_map(fetch_sbom(image, info["Digest"]))
+    previous_packages = None
+    if previous:
+        try:
+            previous_packages = package_map(fetch_sbom(image, image_info(image, previous)["Digest"]))
+        except RuntimeError as error:
+            print(f"Warning: {error}")
+
+    lines = ["", "### Nvidia Images", "", f"Image: `{image}:{current}`.", ""]
+    lines.extend(base_description(info.get("Labels", {}).get("org.opencontainers.image.base.name")))
+    if previous:
+        lines.append(f"Compared with `{image}:{previous}`.")
+    else:
+        lines.append("No previous release was found for this image and channel.")
+    lines += ["", "#### Major packages", "", "| Name | Version |", "| --- | --- |"]
+    lines.extend(major_package_rows(packages, previous_packages) or ["| — | No major packages |"])
+    lines += ["", "#### Package changes", "", "| | Name | Previous | New |", "| --- | --- | --- | --- |"]
+    changes = package_changes(packages, previous_packages)
+    if previous and previous_packages is None:
+        lines.append("| — | Previous release has no attached SBOM | — | Diff unavailable |")
+    else:
+        lines.extend(all_image_rows(changes) or ["| — | No package changes | — | — |"])
+    return lines
+
+
+def upstream_version(tag: str) -> str:
+    return re.sub(r"^(?:stable|testing|testing-candidate|unstable)-", "", tag)
+
+
+def github_request(url: str) -> urllib.request.Request:
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "AeroCore-OS-release-notes"}
+    if token := os.environ.get("GITHUB_API_TOKEN"):
+        headers["Authorization"] = f"Bearer {token}"
+    return urllib.request.Request(url, headers=headers)
+
+
 def upstream_release_commit(tag: str) -> str | None:
     try:
-        request = urllib.request.Request(
-            f"https://api.github.com/repos/ublue-os/bazzite/git/ref/tags/{tag}",
-            headers={"Accept": "application/vnd.github+json", "User-Agent": "AeroCore-OS-release-notes"},
+        request = github_request(
+            f"https://api.github.com/repos/ublue-os/bazzite/git/ref/tags/{upstream_version(tag)}"
         )
         with urllib.request.urlopen(request, timeout=30) as response:
             data = json.load(response)
         obj = data["object"]
         if obj.get("type") == "tag":
-            request = urllib.request.Request(
-                f"https://api.github.com/repos/ublue-os/bazzite/git/tags/{obj['sha']}",
-                headers={"Accept": "application/vnd.github+json", "User-Agent": "AeroCore-OS-release-notes"},
-            )
+            request = github_request(f"https://api.github.com/repos/ublue-os/bazzite/git/tags/{obj['sha']}")
             with urllib.request.urlopen(request, timeout=30) as response:
                 obj = json.load(response)["object"]
         return obj.get("sha")
@@ -164,10 +229,7 @@ def upstream_release_commit(tag: str) -> str | None:
 def upstream_compare_commits(start_revision: str | None, end_revision: str | None) -> list[tuple[str, str, str]]:
     if not start_revision or not end_revision or start_revision == end_revision:
         return []
-    request = urllib.request.Request(
-        f"https://api.github.com/repos/ublue-os/bazzite/compare/{start_revision}...{end_revision}",
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "AeroCore-OS-release-notes"},
-    )
+    request = github_request(f"https://api.github.com/repos/ublue-os/bazzite/compare/{start_revision}...{end_revision}")
     with urllib.request.urlopen(request, timeout=60) as response:
         compare = json.load(response)
     return [
@@ -183,6 +245,7 @@ def upstream_compare_commits(start_revision: str | None, end_revision: str | Non
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--image", required=True, help="registry/repository without tag")
+    parser.add_argument("--nvidia-image", help="NVIDIA registry/repository without tag")
     parser.add_argument("--repository", required=True, help="GitHub owner/repository")
     parser.add_argument("--current", required=True)
     parser.add_argument("--channel", required=True)
@@ -191,7 +254,9 @@ def main() -> None:
     args = parser.parse_args()
 
     tags = release_tags(args.image, args.channel)
-    current_index = tags.index(args.current) if args.current in tags else len(tags)
+    if args.current not in tags:
+        raise RuntimeError(f"Release image tag {args.current} was not found in {args.image}")
+    current_index = tags.index(args.current)
     previous = tags[current_index - 1] if current_index > 0 else None
 
     current_info = image_info(args.image, args.current)
@@ -206,13 +271,7 @@ def main() -> None:
         except RuntimeError as error:
             print(f"Warning: {error}")
 
-    changes = []
-    if previous_packages is not None:
-        for name in sorted(set(current_packages) | set(previous_packages)):
-            old = previous_packages.get(name)
-            new = current_packages.get(name)
-            if old != new:
-                changes.append((name, old, new))
+    changes = package_changes(current_packages, previous_packages)
 
     previous_info = image_info(args.image, previous) if previous else {}
     previous_base = previous_info.get("Labels", {}).get("org.opencontainers.image.base.name", "")
@@ -244,18 +303,7 @@ def main() -> None:
             )
 
     lines = [args.handwritten.strip() or f"This is an automatically generated changelog for release `{args.current}`.", ""]
-    if base_image:
-        base_name, _, base_tag = base_image.rpartition(":")
-        if base_name and base_tag:
-            base_repo = base_name.removeprefix("docker://")
-            upstream_version = re.sub(r"^(?:stable|testing|testing-candidate)-", "", base_tag)
-            lines.append(
-                f"Based on upstream [{upstream_version}](https://github.com/ublue-os/bazzite/releases/tag/{base_tag}) "
-                f"(`{base_repo}`)."
-            )
-        else:
-            lines.append(f"Based on upstream image `{base_image}`.")
-        lines.append("")
+    lines.extend(base_description(base_image))
     if previous:
         lines.append(f"From previous `{args.channel}` version `{previous}` there have been the following changes. One package per new version shown.")
     else:
@@ -289,7 +337,18 @@ def main() -> None:
     else:
         lines.extend(all_image_rows(changes))
 
-    lines += ["", "### How to switch", "", "For current users, switch to the channel image with:", "", "```bash", f"sudo bootc switch {args.image}:{args.channel}", "", "# Or switch to this exact image:", f"sudo bootc switch {args.image}:{args.current}", "```", ""]
+    if args.nvidia_image:
+        lines.extend(nvidia_section(args.nvidia_image, args.current, args.channel))
+
+    lines += ["", "### How to switch", ""]
+    for label, image in [("Standard", args.image), ("NVIDIA", args.nvidia_image)]:
+        if not image:
+            continue
+        lines += [
+            f"#### {label}", "", "```bash",
+            "# Switch to the channel image", f"sudo bootc switch {image}:{args.channel}", "",
+            "# Or switch to this exact image", f"sudo bootc switch {image}:{args.current}", "```", "",
+        ]
     args.output.write_text("\n".join(lines))
 
 

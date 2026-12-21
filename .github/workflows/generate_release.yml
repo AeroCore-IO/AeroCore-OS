@@ -12,6 +12,9 @@ on:
       image_name:
         required: false
         type: string
+      nvidia_image_name:
+        required: false
+        type: string
       image_tag:
         required: false
         type: string
@@ -26,6 +29,10 @@ on:
         type: string
       image_name:
         description: 'Image name, defaults to the repository image'
+        required: false
+        type: string
+      nvidia_image_name:
+        description: 'NVIDIA image name, leave empty for a standard image only'
         required: false
         type: string
       image_tag:
@@ -83,11 +90,20 @@ jobs:
       - name: Generate package and commit changelog
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name || vars.IMAGE_NAME || github.event.repository.name }}
+          NVIDIA_IMAGE_NAME: ${{ inputs.nvidia_image_name }}
+          IMAGE_OWNER: ${{ github.repository_owner }}
           IMAGE_TAG: ${{ inputs.image_tag || inputs.release_tag }}
           HANDWRITTEN: ${{ inputs.handwritten }}
+          GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          nvidia_args=()
+          if [[ -n "${NVIDIA_IMAGE_NAME}" ]]; then
+            nvidia_image="ghcr.io/${IMAGE_OWNER}/${NVIDIA_IMAGE_NAME}"
+            nvidia_args=(--nvidia-image "${nvidia_image,,}")
+          fi
           python3 .github/scripts/generate_changelog.py \
             --image "${IMAGE,,}" \
+            "${nvidia_args[@]}" \
             --repository "${GITHUB_REPOSITORY}" \
             --current "${IMAGE_TAG}" \
             --channel "${{ steps.target.outputs.target }}" \

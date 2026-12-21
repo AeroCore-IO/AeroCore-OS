@@ -294,9 +294,6 @@ jobs:
   generate_release:
     name: Generate Release
     needs: [prepare, build_push]
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     if: github.event_name != 'pull_request' &&
         (github.ref_name == github.event.repository.default_branch ||
          github.ref_name == 'testing' ||
@@ -308,9 +305,9 @@ jobs:
     secrets: inherit
     uses: ./.github/workflows/generate_release.yml
     with:
-      release_tag: ${{ matrix.variant == 'nvidia' && format('nvidia-{0}', needs.prepare.outputs.version_tag) || needs.prepare.outputs.version_tag }}
-      image_name: ${{ matrix.image }}
-      image_tag: ${{ needs.prepare.outputs.version_tag }}
+      release_tag: ${{ needs.prepare.outputs.version_tag }}
+      image_name: ${{ fromJSON(needs.prepare.outputs.matrix).include[0].image }}
+      nvidia_image_name: ${{ fromJSON(needs.prepare.outputs.matrix).include[1].image }}
       handwritten: ${{ inputs.handwritten }}
 
   kickoff_gamemode_news:
