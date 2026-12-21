@@ -58,7 +58,7 @@ patch_condition() {
 patch_steam_state_migration() {
   local file="$1"
   # shellcheck disable=SC2016
-  local condition='if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then'
+  local condition='if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then'
   local marker='AeroCore Steam state migration'
   local patched_file
 
@@ -165,7 +165,7 @@ patch_desktop_branding_migration() {
 patch_condition \
   "${1:-$(target_path /usr/libexec/bazzite-hardware-setup)}" \
   'if [[ "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then' \
-  'if [[ "$IMAGE_NAME" != aerocore-os && "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then' \
+  'if [[ "$IMAGE_NAME" != aerocore-os && "$IMAGE_NAME" != aerocore-os-nvidia && "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then' \
   1
 
 # The hardware setup has a second Deck-only block after the top-level image
@@ -174,7 +174,7 @@ patch_condition \
 patch_condition \
   "${1:-$(target_path /usr/libexec/bazzite-hardware-setup)}" \
   'if [[ $IMAGE_NAME =~ "deck" ]]; then' \
-  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then' \
+  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then' \
   1
 
 # bazzite-steam gates the Steam bootstrap archive and -steamdeck flag on the
@@ -184,7 +184,7 @@ patch_condition \
 patch_condition \
   "$(target_path /usr/bin/bazzite-steam)" \
   'if [[ $IMAGE_NAME =~ "deck" ]]; then' \
-  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then' \
+  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then' \
   1
 
 patch_steam_state_migration "$(target_path /usr/bin/bazzite-steam)"
@@ -193,7 +193,7 @@ patch_steam_state_migration "$(target_path /usr/bin/bazzite-steam)"
 patch_condition \
   "$(target_path /usr/libexec/bazzite-user-setup)" \
   'if [[ $IMAGE_NAME =~ "deck" ]]; then' \
-  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then' \
+  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then' \
   3
 
 patch_desktop_branding_migration "$(target_path /usr/libexec/bazzite-user-setup)"

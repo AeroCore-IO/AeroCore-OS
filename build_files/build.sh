@@ -3,10 +3,11 @@
 set -ouex pipefail
 
 case "${BASE_IMAGE:-}" in
-  ghcr.io/ublue-os/bazzite-deck:* | ghcr.io/ublue-os/bazzite-deck@*)
+  ghcr.io/ublue-os/bazzite-deck:* | ghcr.io/ublue-os/bazzite-deck@* | \
+  ghcr.io/ublue-os/bazzite-deck-nvidia:* | ghcr.io/ublue-os/bazzite-deck-nvidia@*)
     ;;
   *)
-    echo "AeroCore OS only supports bazzite-deck BASE_IMAGE values for HTPC game-mode builds: ${BASE_IMAGE:-<unset>}" >&2
+    echo "AeroCore OS requires a Bazzite Deck base image: ${BASE_IMAGE:-<unset>}" >&2
     exit 1
     ;;
 esac

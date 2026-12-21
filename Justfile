@@ -129,11 +129,15 @@ build $target_image=image_name $tag=default_tag:
 
     BUILD_ARGS=()
     LABELS=()
+    REPOSITORY="${GITHUB_REPOSITORY:-${repo_organization}/AeroCore-OS}"
+    IMAGE_VENDOR="${repo_organization,,}"
     # The recipe tag is the channel selected by commands such as
     # `just build localhost/aerocore-os testing`. VERSION_TAG and
     # VERSION_PRETTY may be supplied by CI and should remain the release
     # version stamped inside the image.
     BUILD_CHANNEL_ARGS=(
+        "--build-arg" "IMAGE_NAME={{ image_name }}"
+        "--build-arg" "IMAGE_VENDOR=${IMAGE_VENDOR}"
         "--build-arg" "IMAGE_BRANCH={{ tag }}"
         "--build-arg" "VERSION_TAG=${VERSION_TAG:-{{ tag }}}"
         "--build-arg" "VERSION_PRETTY=${VERSION_PRETTY:-${VERSION_TAG:-{{ tag }}}}"
@@ -148,11 +152,11 @@ build $target_image=image_name $tag=default_tag:
 
     if [[ -z "$(git status -s)" ]]; then
         GIT_SHA=$(git rev-parse --short HEAD)
-        LABELS+=("--label" "io.artifacthub.package.readme-url=https://raw.githubusercontent.com/{{ repo_organization }}/{{ image_name }}/${GIT_SHA}/README.md")
-        LABELS+=("--label" "org.opencontainers.image.documentation=https://raw.githubusercontent.com/{{ repo_organization }}/{{ image_name }}/${GIT_SHA}/README.md")
+        LABELS+=("--label" "io.artifacthub.package.readme-url=https://raw.githubusercontent.com/${REPOSITORY}/${GIT_SHA}/README.md")
+        LABELS+=("--label" "org.opencontainers.image.documentation=https://raw.githubusercontent.com/${REPOSITORY}/${GIT_SHA}/README.md")
         LABELS+=("--label" "org.opencontainers.image.revision=${GIT_SHA}")
-        LABELS+=("--label" "org.opencontainers.image.source=https://github.com/{{ repo_organization }}/{{ image_name }}/blob/${GIT_SHA}/Containerfile")
-        LABELS+=("--label" "org.opencontainers.image.url=https://github.com/{{ repo_organization }}/{{ image_name }}/tree/${GIT_SHA}")
+        LABELS+=("--label" "org.opencontainers.image.source=https://github.com/${REPOSITORY}/blob/${GIT_SHA}/Containerfile")
+        LABELS+=("--label" "org.opencontainers.image.url=https://github.com/${REPOSITORY}/tree/${GIT_SHA}")
         LABELS+=("--label" "org.opencontainers.image.version=${VERSION_TAG:-{{ tag }}}")
     fi
 

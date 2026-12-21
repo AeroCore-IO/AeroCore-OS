@@ -9,6 +9,12 @@ on:
       release_tag:
         required: true
         type: string
+      image_name:
+        required: false
+        type: string
+      image_tag:
+        required: false
+        type: string
   workflow_dispatch:
     inputs:
       handwritten:
@@ -17,6 +23,14 @@ on:
         type: string
       release_tag:
         required: true
+        type: string
+      image_name:
+        description: 'Image name, defaults to the repository image'
+        required: false
+        type: string
+      image_tag:
+        description: 'Image tag, defaults to the release tag'
+        required: false
         type: string
 
 permissions: {}
@@ -68,14 +82,14 @@ jobs:
 
       - name: Generate package and commit changelog
         env:
-          IMAGE: ghcr.io/${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name || vars.IMAGE_NAME || github.event.repository.name }}
+          IMAGE_TAG: ${{ inputs.image_tag || inputs.release_tag }}
           HANDWRITTEN: ${{ inputs.handwritten }}
         run: |
           python3 .github/scripts/generate_changelog.py \
             --image "${IMAGE,,}" \
             --repository "${GITHUB_REPOSITORY}" \
-            --current "${RELEASE_TAG}" \
+            --current "${IMAGE_TAG}" \
             --channel "${{ steps.target.outputs.target }}" \
             --handwritten "${HANDWRITTEN}" \
             --output release-notes.md

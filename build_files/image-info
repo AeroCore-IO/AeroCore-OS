@@ -43,7 +43,7 @@ EOF
 # Fail the image build if the metadata file was not rewritten with the
 # downstream identity.  A base Bazzite image can otherwise leave a plausible
 # looking build with image-info.json still claiming bazzite-deck.
-if [[ "$IMAGE_NAME" != "aerocore-os" || "$IMAGE_VENDOR" != "aerocore-io" ]]; then
+if [[ ( "$IMAGE_NAME" != "aerocore-os" && "$IMAGE_NAME" != "aerocore-os-nvidia" ) || "$IMAGE_VENDOR" != "aerocore-io" ]]; then
   echo "Unexpected AeroCore image identity: ${IMAGE_VENDOR}/${IMAGE_NAME}" >&2
   exit 1
 fi
