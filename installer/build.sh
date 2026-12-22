@@ -21,7 +21,9 @@ mkdir -p "$(realpath /root)"
 # installer needs Anaconda's exact NetworkManager dependencies, so clear the
 # excludes only for this dependency install. Firefox, required by Anaconda
 # WebUI on Kinoite, also needs mozilla-openh264 from Fedora's Cisco repo.
-dnf --setopt=excludepkgs= --enablerepo=fedora-cisco-openh264 install -y \
+# Allow its matching OpenH264 package to replace the copy in the base image.
+dnf --setopt=excludepkgs= --enablerepo=fedora-cisco-openh264 install -y --allowerasing \
+  fedora-release-identity-kinoite \
   anaconda-live \
   libblockdev-btrfs \
   libblockdev-dm \
@@ -31,6 +33,9 @@ dnf --setopt=excludepkgs= --enablerepo=fedora-cisco-openh264 install -y \
   gdisk \
   grub2-efi-x64 \
   grub2-efi-x64-cdboot
+
+# Do not produce a live image if dependency resolution removed its desktop.
+rpm -q fedora-release-identity-kinoite plasma-workspace anaconda-live firefox
 
 # Kinoite can carry the EFI packages in the RPM database without their files
 # materialized in the container filesystem. Restore the files for the ISO.
