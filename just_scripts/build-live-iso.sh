@@ -13,21 +13,13 @@ titanoboa_revision="${TITANOBOA_REVISION:-7737f4748458252ac827dca14b3d6dd0929847
 source_image="${image_name}:${image_tag}"
 # Keep the payload in local container storage, but use the public update
 # reference as its local tag so Anaconda writes that reference as the boot
-# origin instead of persisting the temporary localhost name. OSTREE_IMAGE_REF
-# is intentionally tagless, matching the image-info contract.
+# origin instead of persisting the temporary localhost name. The origin
+# comes from the payload metadata unless LIVE_OSTREE_IMAGE_REF is provided.
 image_basename="${image_name##*/}"
-registry_organization="${REPO_ORGANIZATION:-aerocore-io}"
-registry_organization="${registry_organization,,}"
-ostree_image_ref="${OSTREE_IMAGE_REF:-ostree-image-signed:docker://ghcr.io/${registry_organization}/${image_basename}}"
-ostree_image_ref="${ostree_image_ref,,}"
-install_image_ref="${ostree_image_ref#ostree-image-signed:docker://}"
-install_image_ref="${install_image_ref#ostree-unverified-registry:docker://}"
-install_image_ref="${install_image_ref#docker://}"
-payload="${install_image_ref}:${image_tag}"
 installer_image="localhost/aerocore-os-installer:${image_tag}"
 output_dir="${project_root}/output"
 payload_archive="${output_dir}/install-payload.oci"
-iso="${output_dir}/aerocore-os-${image_tag}-live-amd64.iso"
+iso="${output_dir}/${image_basename}-${image_tag}-live-amd64.iso"
 checksum="${iso}-CHECKSUM"
 api_socket="${PODMAN_SOCKET:-/run/podman/podman.sock}"
 if [[ "${EUID}" -eq 0 ]]; then
@@ -101,14 +93,22 @@ validate_install_payload() {
           exit 1
           ;;
       esac
-      jq -e '\''.["image-name"] == "aerocore-os" and .["image-vendor"] == "aerocore-io"'\'' \
+      jq -e --arg image "$1" '\''.["image-name"] == $image and .["image-vendor"] == "aerocore-io"'\'' \
         /usr/share/ublue-os/image-info.json >/dev/null
-    '
+    ' -- "${image_basename}"
 }
 
 mkdir -p "${output_dir}"
 ensure_rootful_image
 validate_install_payload
+ostree_image_ref="${LIVE_OSTREE_IMAGE_REF:-$("${podman_cmd[@]}" run --rm --network none --entrypoint /usr/bin/jq "${source_image}" -er '.["image-ref"] | select(type == "string" and length > 0)' /usr/share/ublue-os/image-info.json)}"
+case "${ostree_image_ref}" in
+  ostree-image-signed:docker://*|ostree-unverified-registry:docker://*) ;;
+  *) echo "Invalid update origin: ${ostree_image_ref}" >&2; exit 1 ;;
+esac
+install_image_ref="${ostree_image_ref#ostree-image-signed:docker://}"
+install_image_ref="${install_image_ref#ostree-unverified-registry:docker://}"
+payload="${install_image_ref}:${image_tag}"
 if [[ -z "${live_base_image}" ]]; then
   fedora_version="$("${podman_cmd[@]}" run --rm --network none --entrypoint /usr/bin/rpm "${source_image}" -E %fedora)"
   [[ "${fedora_version}" =~ ^[0-9]+$ ]] || { echo "Invalid Fedora version: ${fedora_version}" >&2; exit 1; }

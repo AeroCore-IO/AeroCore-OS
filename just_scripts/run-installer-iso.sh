@@ -6,7 +6,9 @@ project_root="$(git rev-parse --show-toplevel)"
 cd "${project_root}"
 
 image_tag="${IMAGE_TAG:-$(just generate-default-tag)}"
-iso="${project_root}/output/aerocore-os-${image_tag}-live-amd64.iso"
+image_name="${IMAGE_NAME:-localhost/$(just image_name)}"
+image_basename="${image_name##*/}"
+iso="${project_root}/output/${image_basename}-${image_tag}-live-amd64.iso"
 
 if [[ ! -f "${iso}" ]]; then
   just build-live-iso

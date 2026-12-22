@@ -107,4 +107,15 @@ just run-installer-iso
 This requires privileged Podman, a rootful Podman API socket, `git`, and
 roughly 70 GiB of free space. Local ISO generation uses the same pinned
 Titanoboa builder as the live ISO workflow, and writes the ISO plus its
-SHA-256 checksum under `output/`.
+SHA-256 checksum under `output/`. To build or boot a different variant, set
+`IMAGE_NAME` to the same image name for both commands, for example:
+
+```bash
+IMAGE_NAME=aerocore-os-desktop just build-live-iso
+IMAGE_NAME=aerocore-os-desktop just run-installer-iso
+```
+
+The testing Live ISO workflow builds all five KDE variants using the `testing`
+image tag by default. An explicit image tag applies to all variants. Each ISO
+has the corresponding image name in its filename and installs that image with
+its own update origin.

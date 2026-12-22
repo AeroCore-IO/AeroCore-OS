@@ -44,12 +44,15 @@ jobs:
         run: |
           just --unstable --fmt --check -f Justfile
 
+      - name: Test Live ISO matrix
+        run: tests/test-live-iso-matrix.sh
+
       - name: Test dotenv precedence
         run: tests/test-dotenv-precedence.sh
 
       - name: Validate build scripts
         run: |
-          for script in build_files/*.sh installer/*.sh just_scripts/*.sh tests/*.sh; do
+          for script in .github/scripts/*.sh build_files/*.sh installer/*.sh just_scripts/*.sh tests/*.sh; do
             bash -n "$script"
           done
           bash -n system_files/usr/libexec/aerocore-instruments-setup
