@@ -19,8 +19,9 @@ mkdir -p "$(realpath /root)"
 # separate: it is the AeroCore image, while BASE_IMAGE provides the live UI.
 # Bazzite excludes some base packages from normal transactions. The live
 # installer needs Anaconda's exact NetworkManager dependencies, so clear the
-# excludes only for this dependency install.
-dnf --setopt=excludepkgs= install -y \
+# excludes only for this dependency install. Firefox, required by Anaconda
+# WebUI on Kinoite, also needs mozilla-openh264 from Fedora's Cisco repo.
+dnf --setopt=excludepkgs= --enablerepo=fedora-cisco-openh264 install -y \
   anaconda-live \
   libblockdev-btrfs \
   libblockdev-dm \
