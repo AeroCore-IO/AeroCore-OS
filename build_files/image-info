@@ -43,8 +43,17 @@ EOF
 # Fail the image build if the metadata file was not rewritten with the
 # downstream identity.  A base Bazzite image can otherwise leave a plausible
 # looking build with image-info.json still claiming bazzite-deck.
-if [[ "$IMAGE_NAME" != "aerocore-os" || "$IMAGE_VENDOR" != "aerocore-io" ]]; then
+case "$IMAGE_NAME" in
+  aerocore-os | aerocore-os-nvidia | aerocore-os-desktop | aerocore-os-desktop-nvidia-open | aerocore-os-desktop-nvidia) ;;
+  *) echo "Unexpected AeroCore image name: $IMAGE_NAME" >&2; exit 1 ;;
+esac
+if [[ "$IMAGE_VENDOR" != "aerocore-io" ]]; then
   echo "Unexpected AeroCore image identity: ${IMAGE_VENDOR}/${IMAGE_NAME}" >&2
+  exit 1
+fi
+
+if [[ "${IMAGE_FLAVOR:-deck}" == desktop && "${IMAGE_REF##*/}" != "$IMAGE_NAME" ]]; then
+  echo "Desktop update origin does not match image name: $IMAGE_REF" >&2
   exit 1
 fi
 
@@ -68,7 +77,12 @@ sed -i "s/^ID=fedora/ID=$IMAGE_ID\nID_LIKE=\"$IMAGE_LIKE\"/" /usr/lib/os-release
 sed -i "s/^LOGO=.*/LOGO=$LOGO_ICON/" /usr/lib/os-release
 sed -i "s/^ANSI_COLOR=.*/ANSI_COLOR=\"$LOGO_COLOR\"/" /usr/lib/os-release
 sed -i "/^REDHAT_BUGZILLA_PRODUCT=/d; /^REDHAT_BUGZILLA_PRODUCT_VERSION=/d; /^REDHAT_SUPPORT_PRODUCT=/d; /^REDHAT_SUPPORT_PRODUCT_VERSION=/d" /usr/lib/os-release
-sed -i "s|^VERSION_CODENAME=.*|VERSION_CODENAME=\"Deck\"|" /usr/lib/os-release
+if [[ "${IMAGE_FLAVOR:-deck}" == desktop ]]; then
+  EDITION=Desktop
+else
+  EDITION=Deck
+fi
+sed -i "s|^VERSION_CODENAME=.*|VERSION_CODENAME=\"$EDITION\"|" /usr/lib/os-release
 
 # /etc/system-release is normally a symlink to the RPM-owned fedora-release.
 # Keep that relationship, but replace the target inode explicitly.  This
@@ -77,7 +91,7 @@ sed -i "s|^VERSION_CODENAME=.*|VERSION_CODENAME=\"Deck\"|" /usr/lib/os-release
 # the upstream file (which may contain a trailing NUL).
 SYSTEM_RELEASE="/etc/system-release"
 SYSTEM_RELEASE_TARGET="$(readlink -f "$SYSTEM_RELEASE")"
-EXPECTED_SYSTEM_RELEASE="$IMAGE_PRETTY_NAME release $FEDORA_VERSION (Deck)"
+EXPECTED_SYSTEM_RELEASE="$IMAGE_PRETTY_NAME release $FEDORA_VERSION ($EDITION)"
 rm -f -- "$SYSTEM_RELEASE_TARGET"
 printf '%s\n' "$EXPECTED_SYSTEM_RELEASE" > "$SYSTEM_RELEASE_TARGET"
 

@@ -31,9 +31,9 @@ hardware_setup="${test_root}/usr/libexec/bazzite-hardware-setup"
 steam="${test_root}/usr/bin/bazzite-steam"
 user_setup="${test_root}/usr/libexec/bazzite-user-setup"
 # shellcheck disable=SC2016
-deck_condition='if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then'
+deck_condition='if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then'
 # shellcheck disable=SC2016
-non_deck_condition='if [[ "$IMAGE_NAME" != aerocore-os && "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then'
+non_deck_condition='if [[ "$IMAGE_NAME" != aerocore-os && "$IMAGE_NAME" != aerocore-os-nvidia && "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then'
 
 run_patch
 

@@ -58,7 +58,7 @@ patch_condition() {
 patch_steam_state_migration() {
   local file="$1"
   # shellcheck disable=SC2016
-  local condition='if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then'
+  local condition='if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then'
   local marker='AeroCore Steam state migration'
   local patched_file
 
@@ -110,53 +110,7 @@ patch_steam_state_migration() {
   fi
 }
 
-patch_desktop_branding_migration() {
-  local file="$1"
-  local marker='AeroCore desktop branding migration'
-  local condition='pkexec /usr/libexec/bazzite-privileged-user-setup "$USER"'
-  local patched_file
-
-  if [[ ! -f "$file" ]]; then
-    echo "Unable to locate expected Bazzite user setup file: $file" >&2
-    exit 1
-  fi
-
-  if grep -Fq "$marker" "$file"; then
-    return 0
-  fi
-
-  if [[ "$(grep -Foc "$condition" "$file" || true)" -ne 1 ]]; then
-    echo "Unable to locate the Bazzite privileged user setup call in $file" >&2
-    exit 1
-  fi
-
-  patched_file="$(mktemp)"
-  awk -v condition="$condition" '
-    !inserted && $0 == condition {
-      print
-      print ""
-      print "  # AeroCore desktop branding migration"
-      print "  # The image contains the correct defaults. This only repairs values"
-      print "  # persisted by an older Bazzite/AeroCore deployment."
-      print "  if [[ -f /etc/xdg/kcm-about-distrorc ]] && grep -Fxq \"Name=Bazzite\" /etc/xdg/kcm-about-distrorc; then"
-      print "    pkexec /usr/libexec/aerocore-desktop-branding-privileged"
-      print "  fi"
-      print "  /usr/libexec/aerocore-desktop-branding"
-      inserted=1
-      next
-    }
-    { print }
-    END { if (!inserted) exit 1 }
-  ' "$file" > "$patched_file"
-
-  cp "$patched_file" "$file"
-  rm -f "$patched_file"
-
-  if ! grep -Fq "$marker" "$file"; then
-    echo "Failed to add the AeroCore desktop branding migration to $file" >&2
-    exit 1
-  fi
-}
+source "$(dirname "${BASH_SOURCE[0]}")/patch-desktop-branding.sh"
 
 # Keep AeroCore's public image-name, while restoring the Deck capability checks
 # used by Bazzite's runtime scripts. These are literal source lines; variable
@@ -165,7 +119,7 @@ patch_desktop_branding_migration() {
 patch_condition \
   "${1:-$(target_path /usr/libexec/bazzite-hardware-setup)}" \
   'if [[ "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then' \
-  'if [[ "$IMAGE_NAME" != aerocore-os && "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then' \
+  'if [[ "$IMAGE_NAME" != aerocore-os && "$IMAGE_NAME" != aerocore-os-nvidia && "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then' \
   1
 
 # The hardware setup has a second Deck-only block after the top-level image
@@ -174,7 +128,7 @@ patch_condition \
 patch_condition \
   "${1:-$(target_path /usr/libexec/bazzite-hardware-setup)}" \
   'if [[ $IMAGE_NAME =~ "deck" ]]; then' \
-  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then' \
+  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then' \
   1
 
 # bazzite-steam gates the Steam bootstrap archive and -steamdeck flag on the
@@ -184,7 +138,7 @@ patch_condition \
 patch_condition \
   "$(target_path /usr/bin/bazzite-steam)" \
   'if [[ $IMAGE_NAME =~ "deck" ]]; then' \
-  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then' \
+  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then' \
   1
 
 patch_steam_state_migration "$(target_path /usr/bin/bazzite-steam)"
@@ -193,7 +147,7 @@ patch_steam_state_migration "$(target_path /usr/bin/bazzite-steam)"
 patch_condition \
   "$(target_path /usr/libexec/bazzite-user-setup)" \
   'if [[ $IMAGE_NAME =~ "deck" ]]; then' \
-  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os ]]; then' \
+  'if [[ $IMAGE_NAME =~ "deck" || $IMAGE_NAME == aerocore-os || $IMAGE_NAME == aerocore-os-nvidia ]]; then' \
   3
 
 patch_desktop_branding_migration "$(target_path /usr/libexec/bazzite-user-setup)"

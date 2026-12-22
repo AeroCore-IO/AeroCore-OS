@@ -43,8 +43,10 @@ if ! rg -q 'rm -rf.*HOMEBREW_FOLDER.*/services/PluginLoader' "${recipe}" ||
   exit 1
 fi
 
-for script_name in install_release.sh install_prerelease.sh uninstall.sh; do
-  if ! rg -q "\\$\\{DECKY_INSTALLER_BASE\\}/${script_name}" "${recipe}"; then
+rg -Fq '${DECKY_INSTALLER_BASE}/${installer_name}' "${recipe}"
+rg -Fq '${DECKY_INSTALLER_BASE}/uninstall.sh' "${recipe}"
+for script_name in install_release.sh install_prerelease.sh; do
+  if ! rg -Fq "run_installer ${script_name}" "${recipe}"; then
     echo "Decky mirror recipe does not route ${script_name} through the mirror base" >&2
     exit 1
   fi
