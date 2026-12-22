@@ -49,6 +49,9 @@ jobs:
       image_branch: ${{ steps.matrix.outputs.image_branch }}
       default_tag: ${{ steps.matrix.outputs.default_tag }}
       aliases: ${{ steps.matrix.outputs.aliases }}
+      desktop_image_name: ${{ steps.matrix.outputs.desktop_image_name }}
+      desktop_nvidia_image_name: ${{ steps.matrix.outputs.desktop_nvidia_image_name }}
+      desktop_legacy_image_name: ${{ steps.matrix.outputs.desktop_legacy_image_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
@@ -79,12 +82,13 @@ jobs:
     env:
       IMAGE_NAME: ${{ matrix.image }}
       BASE_IMAGE: ${{ matrix.base_image }}
+      IMAGE_FLAVOR: ${{ matrix.flavor }}
       IMAGE_BRANCH: ${{ needs.prepare.outputs.image_branch }}
       VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
       VERSION_PRETTY: ${{ needs.prepare.outputs.version_pretty }}
       DEFAULT_TAG: ${{ needs.prepare.outputs.default_tag }}
       ALIAS_TAGS: ${{ needs.prepare.outputs.aliases }}
-      OSTREE_IMAGE_REF: ${{ matrix.variant == 'nvidia' && format('ostree-image-signed:docker://ghcr.io/{0}/{1}', 'aerocore-io', matrix.image) || vars.OSTREE_IMAGE_REF }}
+      OSTREE_IMAGE_REF: ${{ matrix.flavor == 'desktop' && format('ostree-image-signed:docker://{0}/{1}/{2}', vars.ACR_REGISTRY || 'registry.cn-guangzhou.aliyuncs.com', vars.ACR_NAMESPACE || 'aerocore', matrix.image) || matrix.variant == 'nvidia' && format('ostree-image-signed:docker://ghcr.io/{0}/{1}', 'aerocore-io', matrix.image) || vars.OSTREE_IMAGE_REF }}
 
     permissions:
       contents: read
@@ -308,6 +312,9 @@ jobs:
       release_tag: ${{ needs.prepare.outputs.version_tag }}
       image_name: ${{ fromJSON(needs.prepare.outputs.matrix).include[0].image }}
       nvidia_image_name: ${{ fromJSON(needs.prepare.outputs.matrix).include[1].image }}
+      desktop_image_name: ${{ needs.prepare.outputs.desktop_image_name }}
+      desktop_nvidia_image_name: ${{ needs.prepare.outputs.desktop_nvidia_image_name }}
+      desktop_legacy_image_name: ${{ needs.prepare.outputs.desktop_legacy_image_name }}
       handwritten: ${{ inputs.handwritten }}
 
   kickoff_gamemode_news:

@@ -166,7 +166,7 @@ def base_description(base_image: str | None) -> list[str]:
     return [f"Based on upstream image `{base_image}`.", ""]
 
 
-def nvidia_section(image: str, current: str, channel: str) -> list[str]:
+def variant_section(image: str, current: str, channel: str, label: str) -> list[str]:
     tags = release_tags(image, channel)
     if current not in tags:
         raise RuntimeError(f"Release image tag {current} was not found in {image}")
@@ -181,7 +181,7 @@ def nvidia_section(image: str, current: str, channel: str) -> list[str]:
         except RuntimeError as error:
             print(f"Warning: {error}")
 
-    lines = ["", "### Nvidia Images", "", f"Image: `{image}:{current}`.", ""]
+    lines = ["", f"### {label}", "", f"Image: `{image}:{current}`.", ""]
     lines.extend(base_description(info.get("Labels", {}).get("org.opencontainers.image.base.name")))
     if previous:
         lines.append(f"Compared with `{image}:{previous}`.")
@@ -246,6 +246,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--image", required=True, help="registry/repository without tag")
     parser.add_argument("--nvidia-image", help="NVIDIA registry/repository without tag")
+    parser.add_argument("--desktop-image", help="KDE desktop registry/repository without tag")
+    parser.add_argument("--desktop-nvidia-image", help="KDE desktop NVIDIA Open registry/repository without tag")
+    parser.add_argument("--desktop-legacy-image", help="KDE desktop legacy NVIDIA registry/repository without tag")
     parser.add_argument("--repository", required=True, help="GitHub owner/repository")
     parser.add_argument("--current", required=True)
     parser.add_argument("--channel", required=True)
@@ -337,11 +340,21 @@ def main() -> None:
     else:
         lines.extend(all_image_rows(changes))
 
-    if args.nvidia_image:
-        lines.extend(nvidia_section(args.nvidia_image, args.current, args.channel))
+    for label, image in [
+        ("NVIDIA Deck", args.nvidia_image),
+        ("KDE Desktop", args.desktop_image),
+        ("KDE Desktop NVIDIA Open", args.desktop_nvidia_image),
+        ("KDE Desktop Legacy NVIDIA", args.desktop_legacy_image),
+    ]:
+        if image:
+            lines.extend(variant_section(image, args.current, args.channel, label))
 
     lines += ["", "### How to switch", ""]
-    for label, image in [("Standard", args.image), ("NVIDIA", args.nvidia_image)]:
+    for label, image in [
+        ("Deck Standard", args.image), ("Deck NVIDIA", args.nvidia_image),
+        ("KDE Desktop", args.desktop_image), ("KDE Desktop NVIDIA Open", args.desktop_nvidia_image),
+        ("KDE Desktop Legacy NVIDIA", args.desktop_legacy_image),
+    ]:
         if not image:
             continue
         lines += [

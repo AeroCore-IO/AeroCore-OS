@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Both variants track the same upstream release.
+# All variants track the same upstream release.
 upstream_version=45.20261221
 primary_image="${IMAGE_NAME,,}"
 registry="${IMAGE_REGISTRY,,}"
@@ -25,8 +25,25 @@ else
   exit 1
 fi
 matrix=$(jq -cn --arg image "$primary_image" --arg base "$base_image" --arg nvidia "$nvidia_base" \
-  '{include: [{variant:"default",image:$image,base_image:$base},
-              {variant:"nvidia",image:"aerocore-os-nvidia",base_image:$nvidia}]}')
+  '{include: [{variant:"default",flavor:"deck",image:$image,base_image:$base},
+              {variant:"nvidia",flavor:"deck",image:"aerocore-os-nvidia",base_image:$nvidia}]}')
+
+# Desktop starts on unstable. Keep its upstream version aligned with Deck.
+desktop_image=""
+desktop_nvidia_image=""
+desktop_legacy_image=""
+if [[ "$GITHUB_REF_NAME" == unstable ]]; then
+  desktop_image=aerocore-os-desktop
+  desktop_nvidia_image=aerocore-os-desktop-nvidia-open
+  desktop_legacy_image=aerocore-os-desktop-nvidia
+  matrix=$(jq -c --arg desktop "$desktop_image" --arg nvidia "$desktop_nvidia_image" --arg legacy "$desktop_legacy_image" \
+    --arg base "ghcr.io/ublue-os/bazzite:stable-${upstream_version}" \
+    --arg nvidia_base "ghcr.io/ublue-os/bazzite-nvidia-open:stable-${upstream_version}" \
+    --arg legacy_base "ghcr.io/ublue-os/bazzite-nvidia:stable-${upstream_version}" \
+    '.include += [{variant:"desktop",flavor:"desktop",image:$desktop,base_image:$base},
+                  {variant:"desktop-nvidia-open",flavor:"desktop",image:$nvidia,base_image:$nvidia_base},
+                  {variant:"desktop-nvidia",flavor:"desktop",image:$legacy,base_image:$legacy_base}]' <<< "$matrix")
+fi
 
 case "$GITHUB_REF_NAME" in
   unstable) branch=unstable; prefix=Unstable ;;
@@ -76,4 +93,7 @@ fi
   echo "image_branch=$branch"
   echo "default_tag=$default_tag"
   echo "aliases=$aliases"
+  echo "desktop_image_name=$desktop_image"
+  echo "desktop_nvidia_image_name=$desktop_nvidia_image"
+  echo "desktop_legacy_image_name=$desktop_legacy_image"
 } >> "$GITHUB_OUTPUT"

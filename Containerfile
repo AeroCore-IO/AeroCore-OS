@@ -9,6 +9,7 @@ COPY system_files /system_files
 FROM ${BASE_IMAGE}
 ARG BASE_IMAGE
 ARG IMAGE_NAME="aerocore-os"
+ARG IMAGE_FLAVOR="deck"
 ARG IMAGE_VENDOR="aerocore-io"
 ARG IMAGE_BRANCH="testing-candidate"
 ARG VERSION_TAG="latest"

@@ -15,6 +15,15 @@ on:
       nvidia_image_name:
         required: false
         type: string
+      desktop_image_name:
+        required: false
+        type: string
+      desktop_nvidia_image_name:
+        required: false
+        type: string
+      desktop_legacy_image_name:
+        required: false
+        type: string
       image_tag:
         required: false
         type: string
@@ -33,6 +42,18 @@ on:
         type: string
       nvidia_image_name:
         description: 'NVIDIA image name, leave empty for a standard image only'
+        required: false
+        type: string
+      desktop_image_name:
+        description: 'KDE desktop image name'
+        required: false
+        type: string
+      desktop_nvidia_image_name:
+        description: 'KDE desktop NVIDIA Open image name'
+        required: false
+        type: string
+      desktop_legacy_image_name:
+        description: 'KDE desktop legacy NVIDIA image name'
         required: false
         type: string
       image_tag:
@@ -91,6 +112,9 @@ jobs:
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name || vars.IMAGE_NAME || github.event.repository.name }}
           NVIDIA_IMAGE_NAME: ${{ inputs.nvidia_image_name }}
+          DESKTOP_IMAGE_NAME: ${{ inputs.desktop_image_name }}
+          DESKTOP_NVIDIA_IMAGE_NAME: ${{ inputs.desktop_nvidia_image_name }}
+          DESKTOP_LEGACY_IMAGE_NAME: ${{ inputs.desktop_legacy_image_name }}
           IMAGE_OWNER: ${{ github.repository_owner }}
           IMAGE_TAG: ${{ inputs.image_tag || inputs.release_tag }}
           HANDWRITTEN: ${{ inputs.handwritten }}
@@ -101,9 +125,23 @@ jobs:
             nvidia_image="ghcr.io/${IMAGE_OWNER}/${NVIDIA_IMAGE_NAME}"
             nvidia_args=(--nvidia-image "${nvidia_image,,}")
           fi
+          desktop_args=()
+          if [[ -n "${DESKTOP_IMAGE_NAME}" ]]; then
+            desktop_image="ghcr.io/${IMAGE_OWNER}/${DESKTOP_IMAGE_NAME}"
+            desktop_args+=(--desktop-image "${desktop_image,,}")
+          fi
+          if [[ -n "${DESKTOP_NVIDIA_IMAGE_NAME}" ]]; then
+            desktop_nvidia_image="ghcr.io/${IMAGE_OWNER}/${DESKTOP_NVIDIA_IMAGE_NAME}"
+            desktop_args+=(--desktop-nvidia-image "${desktop_nvidia_image,,}")
+          fi
+          if [[ -n "${DESKTOP_LEGACY_IMAGE_NAME}" ]]; then
+            desktop_legacy_image="ghcr.io/${IMAGE_OWNER}/${DESKTOP_LEGACY_IMAGE_NAME}"
+            desktop_args+=(--desktop-legacy-image "${desktop_legacy_image,,}")
+          fi
           python3 .github/scripts/generate_changelog.py \
             --image "${IMAGE,,}" \
             "${nvidia_args[@]}" \
+            "${desktop_args[@]}" \
             --repository "${GITHUB_REPOSITORY}" \
             --current "${IMAGE_TAG}" \
             --channel "${{ steps.target.outputs.target }}" \
