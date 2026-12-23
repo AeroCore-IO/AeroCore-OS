@@ -31,7 +31,7 @@ if [[ "${IMAGE_FLAVOR:-deck}" == desktop ]]; then
 fi
 
 # Desktop images share branding and Booster files with Deck images, but do
-# not install Deck session assets or compatibility hooks.
+# not install Deck session compatibility hooks or Game Mode animations.
 if [[ "${IMAGE_FLAVOR:-deck}" == desktop ]]; then
   tar -C /ctx/system_files \
     --exclude='./usr/lib/tmpfiles.d/aerocore-deck-compat.conf' \
@@ -127,15 +127,9 @@ install_regular_file \
   "/ctx/system_files/usr/share/pixmaps/system-logo-white.png" \
   "/usr/share/pixmaps/system-logo-white.png"
 
-if [[ "${IMAGE_FLAVOR:-deck}" == deck ]]; then
-  # Game Mode's Vapor splash asset is an upstream symlink on current Bazzite
-  # images, while VGUI is a regular file.  Replace both exact paths explicitly.
-  for look_and_feel in com.valve.vapor.desktop com.valve.vgui.desktop; do
-    install_regular_file \
-      "/ctx/system_files/usr/share/plasma/look-and-feel/${look_and_feel}/contents/splash/images/bazzite_logo.svgz" \
-      "/usr/share/plasma/look-and-feel/${look_and_feel}/contents/splash/images/bazzite_logo.svgz"
-  done
+/ctx/install-plasma-branding.sh /ctx/system_files
 
+if [[ "${IMAGE_FLAVOR:-deck}" == deck ]]; then
   # Steam's Game Mode transitions load these four assets directly.  They are
   # symlinks in some upstream layers, so replace their directory entries just
   # like the Plasma splash assets above.

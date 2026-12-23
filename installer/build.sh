@@ -55,6 +55,10 @@ if [[ -d /src/system_files ]]; then
   cp -a /src/system_files/. /
 fi
 
+# The live environment has its own Bazzite base and needs the same Plasma
+# defaults as the installed image.
+/src/build_files/install-plasma-branding.sh /src/system_files
+
 # The live base can already contain this About System asset as a symlink.
 # Replace the link itself so the installer UI also renders AeroCore branding.
 if [[ -f /src/system_files/usr/share/pixmaps/system-logo-white.png ]]; then
