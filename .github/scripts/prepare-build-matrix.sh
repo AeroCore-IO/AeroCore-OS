@@ -32,7 +32,7 @@ matrix=$(jq -cn --arg image "$primary_image" --arg base "$base_image" --arg nvid
 desktop_image=""
 desktop_nvidia_image=""
 desktop_legacy_image=""
-if [[ "$GITHUB_REF_NAME" == unstable || "$GITHUB_REF_NAME" == testing ]]; then
+if [[ "$GITHUB_REF_NAME" == unstable || "$GITHUB_REF_NAME" == testing || "$GITHUB_REF_NAME" == main ]]; then
   desktop_image=aerocore-os-desktop
   desktop_nvidia_image=aerocore-os-desktop-nvidia-open
   desktop_legacy_image=aerocore-os-desktop-nvidia

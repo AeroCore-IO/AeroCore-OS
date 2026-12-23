@@ -32,7 +32,7 @@ with `INSTRUMENTS_RELEASE_REPOSITORY` and `INSTRUMENTS_RELEASE_API_BASE`.
 
 ## KDE desktop images
 
-The `unstable` and `testing` branches also build these desktop images:
+The `unstable`, `testing`, and `main` branches also build these desktop images:
 
 | Image | Upstream | GPU |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ The `unstable` and `testing` branches also build these desktop images:
 | `aerocore-os-desktop-nvidia-open` | `bazzite-nvidia-open` | NVIDIA Turing and newer |
 | `aerocore-os-desktop-nvidia` | `bazzite-nvidia` | Supported NVIDIA Maxwell, Pascal and Volta |
 
-Both use the same version and channel tags as the Deck images. Desktop images
+All use the same version and channel tags as the Deck images. Desktop images
 start in KDE Plasma and retain the upstream desktop session behavior. The
 existing `aerocore-os` and `aerocore-os-nvidia` Deck images keep their names.
 The desktop `-nvidia` image uses Bazzite's legacy NVIDIA driver and LTS kernel.

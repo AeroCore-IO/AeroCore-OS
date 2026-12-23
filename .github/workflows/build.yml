@@ -89,7 +89,7 @@ jobs:
       DEFAULT_TAG: ${{ needs.prepare.outputs.default_tag }}
       ALIAS_TAGS: ${{ needs.prepare.outputs.aliases }}
       OSTREE_IMAGE_REF: >-
-        ${{ (matrix.flavor == 'desktop' || (github.ref_name == 'testing' && matrix.variant == 'nvidia'))
+        ${{ (matrix.flavor == 'desktop' || ((github.ref_name == 'testing' || github.ref_name == 'main') && matrix.variant == 'nvidia'))
             && format('ostree-image-signed:docker://{0}/{1}/{2}', vars.ACR_REGISTRY || 'registry.cn-guangzhou.aliyuncs.com', vars.ACR_NAMESPACE || 'aerocore', matrix.image)
             || matrix.variant == 'nvidia' && format('ostree-image-signed:docker://ghcr.io/aerocore-io/{0}', matrix.image)
             || vars.OSTREE_IMAGE_REF }}
