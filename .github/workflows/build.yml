@@ -25,7 +25,7 @@ env:
   IMAGE_LOGO_URL: ${{ vars.IMAGE_LOGO_URL || 'https://avatars.githubusercontent.com/u/120078124?s=200&v=4' }}
   DEFAULT_TAG: ${{ vars.DEFAULT_TAG || 'stable' }}
   BIB_IMAGE: ${{ vars.BIB_IMAGE || 'quay.io/centos-bootc/bootc-image-builder:latest' }}
-  BASE_IMAGE: ${{ vars.BASE_IMAGE || 'ghcr.io/ublue-os/bazzite-deck:stable-45.20261207' }}
+  BASE_IMAGE: ${{ vars.BASE_IMAGE || 'ghcr.io/ublue-os/bazzite-deck:stable-45.20261221' }}
   FLATPAK_REMOTE_URL: ${{ vars.FLATPAK_REMOTE_URL }}
   HOMEBREW_BOTTLE_DOMAIN: ${{ vars.HOMEBREW_BOTTLE_DOMAIN }}
   HOMEBREW_API_DOMAIN: ${{ vars.HOMEBREW_API_DOMAIN }}
@@ -36,11 +36,63 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build_push:
-    name: Build and push image
+  prepare:
+    name: Prepare image matrix
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
     outputs:
-      release_tag: ${{ steps.gen-version.outputs.release_tag }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      version_tag: ${{ steps.matrix.outputs.version_tag }}
+      version_pretty: ${{ steps.matrix.outputs.version_pretty }}
+      image_branch: ${{ steps.matrix.outputs.image_branch }}
+      default_tag: ${{ steps.matrix.outputs.default_tag }}
+      aliases: ${{ steps.matrix.outputs.aliases }}
+      desktop_image_name: ${{ steps.matrix.outputs.desktop_image_name }}
+      desktop_nvidia_image_name: ${{ steps.matrix.outputs.desktop_nvidia_image_name }}
+      desktop_legacy_image_name: ${{ steps.matrix.outputs.desktop_legacy_image_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - name: Free space for base image inspection
+        if: github.ref_name != 'unstable'
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+        with:
+          extra-squeeze: true
+      - name: Compute matrix and version
+        id: matrix
+        env:
+          BASE_IMAGE_VAR: ${{ vars.BASE_IMAGE }}
+          NVIDIA_BASE_IMAGE_VAR: ${{ vars.NVIDIA_BASE_IMAGE }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export REGISTRY_AUTH_FILE="${RUNNER_TEMP}/matrix-registry-auth.json"
+          trap 'rm -f "${REGISTRY_AUTH_FILE}"' EXIT
+          printf '%s' "${GHCR_TOKEN}" | skopeo login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          bash .github/scripts/prepare-build-matrix.sh
+
+  build_push:
+    name: Build and push ${{ matrix.image }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      IMAGE_NAME: ${{ matrix.image }}
+      BASE_IMAGE: ${{ matrix.base_image }}
+      IMAGE_FLAVOR: ${{ matrix.flavor }}
+      IMAGE_BRANCH: ${{ needs.prepare.outputs.image_branch }}
+      VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
+      VERSION_PRETTY: ${{ needs.prepare.outputs.version_pretty }}
+      DEFAULT_TAG: ${{ needs.prepare.outputs.default_tag }}
+      ALIAS_TAGS: ${{ needs.prepare.outputs.aliases }}
+      OSTREE_IMAGE_REF: >-
+        ${{ (matrix.flavor == 'desktop' || (github.ref_name == 'testing' && matrix.variant == 'nvidia'))
+            && format('ostree-image-signed:docker://{0}/{1}/{2}', vars.ACR_REGISTRY || 'registry.cn-guangzhou.aliyuncs.com', vars.ACR_NAMESPACE || 'aerocore', matrix.image)
+            || matrix.variant == 'nvidia' && format('ostree-image-signed:docker://ghcr.io/aerocore-io/{0}', matrix.image)
+            || vars.OSTREE_IMAGE_REF }}
 
     permissions:
       contents: read
@@ -86,93 +138,18 @@ jobs:
         run: |
           just check
 
-      - name: Image Name
-        id: image-name
+      - name: Prepare registry and verify upstream version
         run: |
-          IMAGE_NAME=$(just image_name)
-
-          echo "IMAGE_NAME=${IMAGE_NAME}" >> "$GITHUB_ENV"
-
-      - name: Generate Version and Tags
-        id: gen-version
-        env:
-          BASE_IMAGE_VAR: ${{ vars.BASE_IMAGE }}
-        run: |
-          set -euo pipefail
-
-          if [[ "${GITHUB_REF_NAME}" == "unstable" ]]; then
-            BASE_IMAGE="ghcr.io/ublue-os/bazzite-deck:stable-45.20261125"
-          else
-            BASE_IMAGE="${BASE_IMAGE_VAR:-ghcr.io/ublue-os/bazzite-deck:stable-45.20261207}"
-          fi
-          echo "Using BASE_IMAGE=${BASE_IMAGE}"
-          echo "BASE_IMAGE=${BASE_IMAGE}" >> "$GITHUB_ENV"
-
-          sudo podman pull "${BASE_IMAGE}"
-          FEDORA_VERSION=$(sudo podman run --rm --entrypoint /usr/bin/rpm "${BASE_IMAGE}" -E %fedora)
-          VERSION_BASE="${FEDORA_VERSION}.$(date +%Y%m%d)"
-
-          if [[ "${GITHUB_REF_NAME}" == "unstable" ]]; then
-            DEFAULT_TAG="unstable"
-            VERSION_TAG="unstable-${VERSION_BASE}"
-            VERSION_PRETTY_PREFIX="Unstable"
-            IMAGE_BRANCH="unstable"
-          elif [[ "${GITHUB_REF_NAME}" == "testing-candidate" ]]; then
-            DEFAULT_TAG="testing-candidate"
-            VERSION_TAG="testing-candidate-${VERSION_BASE}"
-            VERSION_PRETTY_PREFIX="Testing candidate"
-            IMAGE_BRANCH="testing-candidate"
-          elif [[ "${GITHUB_REF_NAME}" == "testing" ]]; then
-            DEFAULT_TAG="testing"
-            VERSION_TAG="testing-${VERSION_BASE}"
-            VERSION_PRETTY_PREFIX="Testing"
-            IMAGE_BRANCH="testing"
-          else
-            DEFAULT_TAG="stable"
-            VERSION_TAG="${VERSION_BASE}"
-            VERSION_PRETTY_PREFIX="Stable"
-            IMAGE_BRANCH="stable"
-          fi
-
-          mapfile -t existing_tags < <(skopeo list-tags "docker://${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}" 2>/dev/null | jq -r '.Tags[]' || true)
-          if printf '%s\n' "${existing_tags[@]}" | grep -Fxq "${VERSION_TAG}"; then
-            build=1
-            while printf '%s\n' "${existing_tags[@]}" | grep -Fxq "${VERSION_TAG}.${build}"; do
-              ((build++))
-            done
-            VERSION_TAG="${VERSION_TAG}.${build}"
-          fi
-
-          VERSION_BASE_PRETTY="${VERSION_TAG#unstable-}"
-          VERSION_BASE_PRETTY="${VERSION_BASE_PRETTY#testing-candidate-}"
-          VERSION_BASE_PRETTY="${VERSION_BASE_PRETTY#testing-}"
-          VERSION_PRETTY="${VERSION_PRETTY_PREFIX} (F${VERSION_BASE_PRETTY})"
-
-          if [[ "${GITHUB_REF_NAME}" == "unstable" ]]; then
-            ALIAS_TAGS="${VERSION_TAG} unstable unstable-${FEDORA_VERSION}"
-          elif [[ "${GITHUB_REF_NAME}" == "testing-candidate" ]]; then
-            ALIAS_TAGS="${VERSION_TAG} testing-candidate testing-candidate-${FEDORA_VERSION}"
-          elif [[ "${GITHUB_REF_NAME}" == "testing" ]]; then
-            ALIAS_TAGS="${VERSION_TAG} testing testing-${FEDORA_VERSION}"
-          else
-            ALIAS_TAGS="${VERSION_TAG} stable-${VERSION_TAG} latest stable stable-${FEDORA_VERSION}"
-          fi
-
-          {
-            echo "DEFAULT_TAG=${DEFAULT_TAG}"
-            echo "IMAGE_BRANCH=${IMAGE_BRANCH}"
-            echo "VERSION_TAG=${VERSION_TAG}"
-            echo "VERSION_PRETTY=${VERSION_PRETTY}"
-            echo "ALIAS_TAGS=${ALIAS_TAGS}"
-          } >> "$GITHUB_ENV"
-
-          echo "release_tag=${VERSION_TAG}" >> "$GITHUB_OUTPUT"
-
-      - name: Prepare environment
-        run: |
-          # Lowercase the image uri https://github.com/macbre/push-to-ghcr/issues/12
           echo "IMAGE_REGISTRY=${IMAGE_REGISTRY,,}" >> "$GITHUB_ENV"
-          echo "IMAGE_NAME=${IMAGE_NAME,,}" >> "$GITHUB_ENV"
+          if [[ "${GITHUB_REF_NAME}" == unstable ]]; then
+            sudo podman pull "${BASE_IMAGE}"
+            actual=$(sudo podman image inspect "${BASE_IMAGE}" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')
+            expected=${BASE_IMAGE##*:stable-}
+            if [[ "$actual" != "$expected" ]]; then
+              echo "Upstream version $actual does not match $expected" >&2
+              exit 1
+            fi
+          fi
 
       # This actually builds the container image
       - name: Build Image
@@ -182,7 +159,6 @@ jobs:
           FLATPAK_REMOTE_URL: ${{ vars.FLATPAK_REMOTE_URL }}
           HOMEBREW_BOTTLE_DOMAIN: ${{ vars.HOMEBREW_BOTTLE_DOMAIN }}
           HOMEBREW_API_DOMAIN: ${{ vars.HOMEBREW_API_DOMAIN }}
-          OSTREE_IMAGE_REF: ${{ vars.OSTREE_IMAGE_REF }}
           INSTRUMENTS_ENABLED: ${{ vars.INSTRUMENTS_ENABLED || 'true' }}
           INSTRUMENTS_RELEASE_REPOSITORY: ${{ vars.INSTRUMENTS_RELEASE_REPOSITORY || 'AeroCore-IO/booster-installer' }}
           INSTRUMENTS_VERSION: ${{ vars.INSTRUMENTS_VERSION || 'latest' }}
@@ -334,7 +310,7 @@ jobs:
 
   generate_release:
     name: Generate Release
-    needs: [build_push]
+    needs: [prepare, build_push]
     if: github.event_name != 'pull_request' &&
         (github.ref_name == github.event.repository.default_branch ||
          github.ref_name == 'testing' ||
@@ -346,7 +322,12 @@ jobs:
     secrets: inherit
     uses: ./.github/workflows/generate_release.yml
     with:
-      release_tag: ${{ needs.build_push.outputs.release_tag }}
+      release_tag: ${{ needs.prepare.outputs.version_tag }}
+      image_name: ${{ fromJSON(needs.prepare.outputs.matrix).include[0].image }}
+      nvidia_image_name: ${{ fromJSON(needs.prepare.outputs.matrix).include[1].image }}
+      desktop_image_name: ${{ needs.prepare.outputs.desktop_image_name }}
+      desktop_nvidia_image_name: ${{ needs.prepare.outputs.desktop_nvidia_image_name }}
+      desktop_legacy_image_name: ${{ needs.prepare.outputs.desktop_legacy_image_name }}
       handwritten: ${{ inputs.handwritten }}
 
   kickoff_gamemode_news:

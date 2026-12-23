@@ -19,8 +19,11 @@ mkdir -p "$(realpath /root)"
 # separate: it is the AeroCore image, while BASE_IMAGE provides the live UI.
 # Bazzite excludes some base packages from normal transactions. The live
 # installer needs Anaconda's exact NetworkManager dependencies, so clear the
-# excludes only for this dependency install.
-dnf --setopt=excludepkgs= install -y \
+# excludes only for this dependency install. Firefox, required by Anaconda
+# WebUI on Kinoite, also needs mozilla-openh264 from Fedora's Cisco repo.
+# Allow its matching OpenH264 package to replace the copy in the base image.
+dnf --setopt=excludepkgs= --enablerepo=fedora-cisco-openh264 install -y --allowerasing \
+  fedora-release-identity-kinoite \
   anaconda-live \
   libblockdev-btrfs \
   libblockdev-dm \
@@ -30,6 +33,9 @@ dnf --setopt=excludepkgs= install -y \
   gdisk \
   grub2-efi-x64 \
   grub2-efi-x64-cdboot
+
+# Do not produce a live image if dependency resolution removed its desktop.
+rpm -q fedora-release-identity-kinoite plasma-workspace anaconda-live firefox
 
 # Kinoite can carry the EFI packages in the RPM database without their files
 # materialized in the container filesystem. Restore the files for the ISO.
@@ -48,6 +54,10 @@ fi
 if [[ -d /src/system_files ]]; then
   cp -a /src/system_files/. /
 fi
+
+# The live environment has its own Bazzite base and needs the same Plasma
+# defaults as the installed image.
+/src/build_files/install-plasma-branding.sh /src/system_files
 
 # The live base can already contain this About System asset as a symlink.
 # Replace the link itself so the installer UI also renders AeroCore branding.

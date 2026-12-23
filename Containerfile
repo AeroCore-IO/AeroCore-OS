@@ -1,5 +1,5 @@
 # Allow build scripts to be referenced without being copied into the final image
-ARG BASE_IMAGE="ghcr.io/ublue-os/bazzite-deck:stable-45.20261207"
+ARG BASE_IMAGE="ghcr.io/ublue-os/bazzite-deck:stable-45.20261221"
 
 FROM scratch AS ctx
 COPY build_files /
@@ -9,13 +9,14 @@ COPY system_files /system_files
 FROM ${BASE_IMAGE}
 ARG BASE_IMAGE
 ARG IMAGE_NAME="aerocore-os"
+ARG IMAGE_FLAVOR="deck"
 ARG IMAGE_VENDOR="aerocore-io"
 ARG IMAGE_BRANCH="testing-candidate"
 ARG VERSION_TAG="latest"
 ARG VERSION_PRETTY="latest"
 ARG OSTREE_IMAGE_REF=""
 ## Other possible base images include:
-# ghcr.io/ublue-os/bazzite-deck:stable-45.20261207
+# ghcr.io/ublue-os/bazzite-deck:stable-45.20261221
 
 ### [IM]MUTABLE /opt
 ## Some bootable images, like Fedora, have /opt symlinked to /var/opt, in order to

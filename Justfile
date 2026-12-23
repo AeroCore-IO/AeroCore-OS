@@ -11,9 +11,10 @@ export bib_image := env_var("BIB_IMAGE")
 export IMAGE_BRANCH := env_var_or_default("IMAGE_BRANCH", "testing-candidate")
 export VERSION_TAG := env_var_or_default("VERSION_TAG", "")
 export VERSION_PRETTY := env_var_or_default("VERSION_PRETTY", "")
-export BASE_IMAGE := env_var_or_default("BASE_IMAGE", "ghcr.io/ublue-os/bazzite-deck:stable-45.20261207")
+export BASE_IMAGE := env_var_or_default("BASE_IMAGE", "ghcr.io/ublue-os/bazzite-deck:stable-45.20261221")
+export IMAGE_FLAVOR := env_var_or_default("IMAGE_FLAVOR", "deck")
 export OSTREE_IMAGE_REF := env_var_or_default("OSTREE_IMAGE_REF", "ostree-image-signed:docker://ghcr.io/" + repo_organization + "/" + image_name)
-export LIVE_BASE_IMAGE := env_var_or_default("LIVE_BASE_IMAGE", "ghcr.io/ublue-os/bazzite:stable-45.20261207")
+export LIVE_BASE_IMAGE := env_var_or_default("LIVE_BASE_IMAGE", "ghcr.io/ublue-os/bazzite:stable-45.20261221")
 export TITANOBOA_REPOSITORY := env_var_or_default("TITANOBOA_REPOSITORY", "https://github.com/Zeglius/titanoboa.git")
 export TITANOBOA_REVISION := env_var_or_default("TITANOBOA_REVISION", "7737f4748458252ac827dca14b3d6dd09298472a")
 export FLATPAK_REMOTE_URL := env_var_or_default("FLATPAK_REMOTE_URL", "")
@@ -129,18 +130,22 @@ build $target_image=image_name $tag=default_tag:
 
     BUILD_ARGS=()
     LABELS=()
+    REPOSITORY="${GITHUB_REPOSITORY:-${repo_organization}/AeroCore-OS}"
+    IMAGE_VENDOR="${repo_organization,,}"
     # The recipe tag is the channel selected by commands such as
     # `just build localhost/aerocore-os testing`. VERSION_TAG and
     # VERSION_PRETTY may be supplied by CI and should remain the release
     # version stamped inside the image.
     BUILD_CHANNEL_ARGS=(
+        "--build-arg" "IMAGE_NAME={{ image_name }}"
+        "--build-arg" "IMAGE_VENDOR=${IMAGE_VENDOR}"
         "--build-arg" "IMAGE_BRANCH={{ tag }}"
         "--build-arg" "VERSION_TAG=${VERSION_TAG:-{{ tag }}}"
         "--build-arg" "VERSION_PRETTY=${VERSION_PRETTY:-${VERSION_TAG:-{{ tag }}}}"
-        "--label" "org.opencontainers.image.base.name=${BASE_IMAGE:-ghcr.io/ublue-os/bazzite-deck:stable-45.20261207}"
+        "--label" "org.opencontainers.image.base.name=${BASE_IMAGE:-ghcr.io/ublue-os/bazzite-deck:stable-45.20261221}"
     )
 
-    for arg in BASE_IMAGE FLATPAK_REMOTE_URL HOMEBREW_BOTTLE_DOMAIN HOMEBREW_API_DOMAIN OSTREE_IMAGE_REF INSTRUMENTS_ENABLED INSTRUMENTS_RELEASE_REPOSITORY INSTRUMENTS_VERSION INSTRUMENTS_RELEASE_API_BASE; do
+    for arg in BASE_IMAGE IMAGE_FLAVOR FLATPAK_REMOTE_URL HOMEBREW_BOTTLE_DOMAIN HOMEBREW_API_DOMAIN OSTREE_IMAGE_REF INSTRUMENTS_ENABLED INSTRUMENTS_RELEASE_REPOSITORY INSTRUMENTS_VERSION INSTRUMENTS_RELEASE_API_BASE; do
         if [[ -n "${!arg:-}" ]]; then
             BUILD_ARGS+=("--build-arg" "${arg}=${!arg}")
         fi
@@ -148,11 +153,11 @@ build $target_image=image_name $tag=default_tag:
 
     if [[ -z "$(git status -s)" ]]; then
         GIT_SHA=$(git rev-parse --short HEAD)
-        LABELS+=("--label" "io.artifacthub.package.readme-url=https://raw.githubusercontent.com/{{ repo_organization }}/{{ image_name }}/${GIT_SHA}/README.md")
-        LABELS+=("--label" "org.opencontainers.image.documentation=https://raw.githubusercontent.com/{{ repo_organization }}/{{ image_name }}/${GIT_SHA}/README.md")
+        LABELS+=("--label" "io.artifacthub.package.readme-url=https://raw.githubusercontent.com/${REPOSITORY}/${GIT_SHA}/README.md")
+        LABELS+=("--label" "org.opencontainers.image.documentation=https://raw.githubusercontent.com/${REPOSITORY}/${GIT_SHA}/README.md")
         LABELS+=("--label" "org.opencontainers.image.revision=${GIT_SHA}")
-        LABELS+=("--label" "org.opencontainers.image.source=https://github.com/{{ repo_organization }}/{{ image_name }}/blob/${GIT_SHA}/Containerfile")
-        LABELS+=("--label" "org.opencontainers.image.url=https://github.com/{{ repo_organization }}/{{ image_name }}/tree/${GIT_SHA}")
+        LABELS+=("--label" "org.opencontainers.image.source=https://github.com/${REPOSITORY}/blob/${GIT_SHA}/Containerfile")
+        LABELS+=("--label" "org.opencontainers.image.url=https://github.com/${REPOSITORY}/tree/${GIT_SHA}")
         LABELS+=("--label" "org.opencontainers.image.version=${VERSION_TAG:-{{ tag }}}")
     fi
 

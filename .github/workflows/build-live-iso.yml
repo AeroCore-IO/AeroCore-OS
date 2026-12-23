@@ -6,9 +6,14 @@ on:
       image_tag:
         description: "AeroCore image tag to install"
         required: false
-        default: latest
+        default: ""
         type: string
   workflow_call:
+    inputs:
+      image_tag:
+        description: "AeroCore image tag to install"
+        required: false
+        type: string
 
 permissions: {}
 
@@ -17,8 +22,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      - id: matrix
+        env:
+          IMAGE_NAME: ${{ vars.IMAGE_NAME || github.event.repository.name }}
+        run: .github/scripts/prepare-live-iso-matrix.sh
+
   build-live-iso:
-    name: Build KDE live ISO
+    name: Build ${{ matrix.image }} live ISO
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -26,10 +48,9 @@ jobs:
 
     env:
       IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
-      IMAGE_NAME: ${{ vars.IMAGE_NAME || github.event.repository.name }}
-      IMAGE_TAG: ${{ inputs.image_tag || 'latest' }}
-      ISO_FILE_TAG: ${{ github.ref_name == 'testing' && 'testing' || (inputs.image_tag || 'latest') }}
-      OSTREE_IMAGE_REF: ${{ vars.OSTREE_IMAGE_REF }}
+      IMAGE_NAME: ${{ matrix.image }}
+      IMAGE_TAG: ${{ inputs.image_tag || (github.ref_name == 'testing' && 'testing') || 'latest' }}
+      ISO_FILE_TAG: ${{ inputs.image_tag || (github.ref_name == 'testing' && 'testing') || 'latest' }}
 
     steps:
       - name: Maximize build space
@@ -67,7 +88,13 @@ jobs:
           fedora_version="$(sudo podman run --rm --network none --entrypoint /usr/bin/rpm "${IMAGE_REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}" -E %fedora)"
           [[ "${fedora_version}" =~ ^[0-9]+$ ]] || { echo "Invalid Fedora version: ${fedora_version}" >&2; exit 1; }
           [[ "${fedora_version}" == 45 ]] || { echo "Expected Fedora 45 payload, got ${fedora_version}" >&2; exit 1; }
-          echo "LIVE_BASE_IMAGE=ghcr.io/ublue-os/bazzite:stable-45.20261207" >> "$GITHUB_ENV"
+          ostree_image_ref="$(sudo podman run --rm --network none --entrypoint /usr/bin/jq "${IMAGE_REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}" -er --arg image "${IMAGE_NAME}" 'select(.["image-name"] == $image) | .["image-ref"] | select(type == "string" and length > 0)' /usr/share/ublue-os/image-info.json)"
+          case "${ostree_image_ref}" in
+            ostree-image-signed:docker://*|ostree-unverified-registry:docker://*) ;;
+            *) echo "Invalid update origin: ${ostree_image_ref}" >&2; exit 1 ;;
+          esac
+          echo "OSTREE_IMAGE_REF=${ostree_image_ref}" >> "$GITHUB_ENV"
+          echo "LIVE_BASE_IMAGE=ghcr.io/ublue-os/bazzite:stable-45.20261221" >> "$GITHUB_ENV"
 
       - name: Build installer ISO payload
         run: |
@@ -101,13 +128,13 @@ jobs:
         uses: Zeglius/titanoboa@7737f4748458252ac827dca14b3d6dd09298472a # revamp-pr
         with:
           image-ref: localhost/aerocore-os-installer:latest
-          iso-dest: ${{ github.workspace }}/output/aerocore-os-${{ env.ISO_FILE_TAG }}-live-amd64.iso
+          iso-dest: ${{ github.workspace }}/output/${{ env.IMAGE_NAME }}-${{ env.ISO_FILE_TAG }}-live-amd64.iso
 
       - name: Normalize ISO output path
         shell: bash
         env:
           GENERATED_ISO: ${{ steps.build.outputs.iso-dest }}
-          EXPECTED_ISO: ${{ github.workspace }}/output/aerocore-os-${{ env.ISO_FILE_TAG }}-live-amd64.iso
+          EXPECTED_ISO: ${{ github.workspace }}/output/${{ env.IMAGE_NAME }}-${{ env.ISO_FILE_TAG }}-live-amd64.iso
         run: |
           if [[ ! -f "${GENERATED_ISO}" ]]; then
             echo "::error::Generated ISO does not exist at ${GENERATED_ISO}"
@@ -122,7 +149,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          iso_path="output/aerocore-os-${ISO_FILE_TAG}-live-amd64.iso"
+          iso_path="output/${IMAGE_NAME}-${ISO_FILE_TAG}-live-amd64.iso"
           checksum_path="${iso_path}-CHECKSUM"
           sha256sum "${iso_path}" | tee "${checksum_path}"
           {
@@ -140,7 +167,7 @@ jobs:
         shell: bash
         run: |
           iso_upload_dir="${{ github.workspace }}/output/upload"
-          iso_path="${{ github.workspace }}/output/aerocore-os-${ISO_FILE_TAG}-live-amd64.iso"
+          iso_path="${{ github.workspace }}/output/${IMAGE_NAME}-${ISO_FILE_TAG}-live-amd64.iso"
           iso_name="$(basename "${iso_path}")"
 
           mkdir -p "${iso_upload_dir}"

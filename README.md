@@ -1,6 +1,6 @@
 # AeroCore OS
 
-A customized Bazzite-deck image tailored for living-room HTPCs, featuring China-localized updates and an integrated game accelerator.
+A customized Bazzite image for living-room HTPCs and KDE desktops, featuring China-localized updates and an integrated game accelerator.
 
 AeroCore OS is built on top of the `ublue-os/image-template` ecosystem. Unlike a heavy fork of `ublue-os/bazzite`, AeroCore OS adopts a **layered architecture** that starts directly from a pre-built upstream Bazzite image:
 
@@ -29,6 +29,40 @@ Set `INSTRUMENTS_VERSION` to a release tag for reproducible builds, or leave it
 as `latest` for rolling development images. Set `INSTRUMENTS_ENABLED=false` to
 build without Booster. The release repository and API base can be overridden
 with `INSTRUMENTS_RELEASE_REPOSITORY` and `INSTRUMENTS_RELEASE_API_BASE`.
+
+## KDE desktop images
+
+The `unstable` and `testing` branches also build these desktop images:
+
+| Image | Upstream | GPU |
+| --- | --- | --- |
+| `aerocore-os-desktop` | `bazzite` | AMD / Intel, or open source drivers |
+| `aerocore-os-desktop-nvidia-open` | `bazzite-nvidia-open` | NVIDIA Turing and newer |
+| `aerocore-os-desktop-nvidia` | `bazzite-nvidia` | Supported NVIDIA Maxwell, Pascal and Volta |
+
+Both use the same version and channel tags as the Deck images. Desktop images
+start in KDE Plasma and retain the upstream desktop session behavior. The
+existing `aerocore-os` and `aerocore-os-nvidia` Deck images keep their names.
+The desktop `-nvidia` image uses Bazzite's legacy NVIDIA driver and LTS kernel.
+See the [Bazzite GPU guidance](https://docs.bazzite.gg/General/FAQ/) for
+supported cards.
+
+For a local desktop build, set the image name, flavor and matching base in
+the environment alongside the usual build settings:
+
+```bash
+IMAGE_NAME=aerocore-os-desktop IMAGE_FLAVOR=desktop \
+  BASE_IMAGE=ghcr.io/ublue-os/bazzite:stable-45.20261221 \
+  just build
+```
+
+For NVIDIA Open, use `aerocore-os-desktop-nvidia-open` and
+`ghcr.io/ublue-os/bazzite-nvidia-open:stable-45.20261221`. For legacy NVIDIA,
+use `aerocore-os-desktop-nvidia` and
+`ghcr.io/ublue-os/bazzite-nvidia:stable-45.20261221`. CI sets each
+desktop image's update origin to its own ACR path using `ACR_REGISTRY` and
+`ACR_NAMESPACE` (with the existing ACR defaults). Promote each image to ACR
+with the `Promote image to ACR` workflow before relying on that update origin.
 
 ---
 
@@ -73,4 +107,15 @@ just run-installer-iso
 This requires privileged Podman, a rootful Podman API socket, `git`, and
 roughly 70 GiB of free space. Local ISO generation uses the same pinned
 Titanoboa builder as the live ISO workflow, and writes the ISO plus its
-SHA-256 checksum under `output/`.
+SHA-256 checksum under `output/`. To build or boot a different variant, set
+`IMAGE_NAME` to the same image name for both commands, for example:
+
+```bash
+IMAGE_NAME=aerocore-os-desktop just build-live-iso
+IMAGE_NAME=aerocore-os-desktop just run-installer-iso
+```
+
+The testing Live ISO workflow builds all five KDE variants using the `testing`
+image tag by default. An explicit image tag applies to all variants. Each ISO
+has the corresponding image name in its filename and installs that image with
+its own update origin.
