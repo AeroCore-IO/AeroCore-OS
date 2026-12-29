@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # All variants track the same upstream release.
-upstream_version=45.20261221
+upstream_version=45.20261228
 primary_image="${IMAGE_NAME,,}"
 registry="${IMAGE_REGISTRY,,}"
 if [[ "$GITHUB_REF_NAME" == unstable ]]; then
