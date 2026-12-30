@@ -94,7 +94,7 @@ jobs:
             *) echo "Invalid update origin: ${ostree_image_ref}" >&2; exit 1 ;;
           esac
           echo "OSTREE_IMAGE_REF=${ostree_image_ref}" >> "$GITHUB_ENV"
-          echo "LIVE_BASE_IMAGE=ghcr.io/ublue-os/bazzite:stable-45.20261221" >> "$GITHUB_ENV"
+          echo "LIVE_BASE_IMAGE=ghcr.io/ublue-os/bazzite:stable-45.20261228" >> "$GITHUB_ENV"
 
       - name: Build installer ISO payload
         run: |

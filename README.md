@@ -52,14 +52,14 @@ the environment alongside the usual build settings:
 
 ```bash
 IMAGE_NAME=aerocore-os-desktop IMAGE_FLAVOR=desktop \
-  BASE_IMAGE=ghcr.io/ublue-os/bazzite:stable-45.20261221 \
+  BASE_IMAGE=ghcr.io/ublue-os/bazzite:stable-45.20261228 \
   just build
 ```
 
 For NVIDIA Open, use `aerocore-os-desktop-nvidia-open` and
-`ghcr.io/ublue-os/bazzite-nvidia-open:stable-45.20261221`. For legacy NVIDIA,
+`ghcr.io/ublue-os/bazzite-nvidia-open:stable-45.20261228`. For legacy NVIDIA,
 use `aerocore-os-desktop-nvidia` and
-`ghcr.io/ublue-os/bazzite-nvidia:stable-45.20261221`. CI sets each
+`ghcr.io/ublue-os/bazzite-nvidia:stable-45.20261228`. CI sets each
 desktop image's update origin to its own ACR path using `ACR_REGISTRY` and
 `ACR_NAMESPACE` (with the existing ACR defaults). Promote each image to ACR
 with the `Promote image to ACR` workflow before relying on that update origin.
